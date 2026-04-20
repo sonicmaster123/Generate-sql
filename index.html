@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据库建表语句生成器</title>
+    <style>
+        :root {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f5f5f5;
+            --bg-tertiary: #e0e0e0;
+            --text-primary: #1a1a1a;
+            --text-secondary: #666666;
+            --border-color: #d0d0d0;
+            --accent-color: #6366f1;
+            --accent-hover: #4f46e5;
+            --card-bg: #ffffff;
+            --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #121212;
+            --bg-secondary: #1e1e1e;
+            --bg-tertiary: #2d2d2d;
+            --text-primary: #e0e0e0;
+            --text-secondary: #a0a0a0;
+            --border-color: #404040;
+            --accent-color: #818cf8;
+            --accent-hover: #a5b4fc;
+            --card-bg: #1e1e1e;
+            --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+            --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.4), 0 4px 6px -2px rgba(0,0,0,0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .theme-toggle {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 16px;
+            cursor: pointer;
+            color: var(--text-primary);
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .theme-toggle:hover {
+            background: var(--bg-tertiary);
+            border-color: var(--accent-color);
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            transition: background-color 0.3s, box-shadow 0.3s;
+        }
+
+        .card-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+        }
+
+        .card-header h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        .table-name-group {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .table-name-group label {
+            font-weight: 500;
+            white-space: nowrap;
+            color: var(--text-primary);
+        }
+
+        .table-name-group input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .table-name-group input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .fields-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .field-row {
+            display: grid;
+            grid-template-columns: 1fr 120px 80px 1fr 40px;
+            gap: 10px;
+            align-items: center;
+            padding: 12px;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            transition: border-color 0.3s;
+        }
+
+        @media (max-width: 768px) {
+            .field-row {
+                grid-template-columns: 1fr 100px 70px 1fr;
+            }
+            
+            .field-row .delete-btn {
+                grid-column: 1 / -1;
+                justify-self: center;
+                margin-top: 8px;
+            }
+        }
+
+        .field-row:hover {
+            border-color: var(--accent-color);
+        }
+
+        .field-row input,
+        .field-row select {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 14px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .field-row input:focus,
+        .field-row select:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
+        }
+
+        .field-row input[type="number"] {
+            width: 100%;
+        }
+
+        .field-row input:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .delete-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 6px;
+            background: #ef4444;
+            color: white;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .delete-btn:hover {
+            background: #dc2626;
+            transform: scale(1.05);
+        }
+
+        .delete-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .add-field-btn {
+            width: 100%;
+            padding: 12px;
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .add-field-btn:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 16px;
+            padding: 4px;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .tab-btn:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .tab-btn.active {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .sql-output {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+            min-height: 200px;
+            color: var(--text-primary);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 10px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.3s;
+        }
+
+        .action-btn:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+            background: rgba(99, 102, 241, 0.05);
+        }
+
+        .copy-success {
+            background: #10b981 !important;
+            color: white !important;
+            border-color: #10b981 !important;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        .empty-state svg {
+            width: 48px;
+            height: 48px;
+            margin-bottom: 16px;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body data-theme="light">
+    <div class="container">
+        <header>
+            <h1>数据库建表语句生成器</h1>
+            <button class="theme-toggle" onclick="toggleTheme()">
+                <span id="theme-icon">🌙</span>
+                <span id="theme-text">深色模式</span>
+            </button>
+        </header>
+
+        <div class="main-content">
+            <!-- 左侧：字段配置 -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>字段配置</h2>
+                </div>
+                <div class="card-body">
+                    <div class="table-name-group">
+                        <label for="tableName">表名：</label>
+                        <input type="text" id="tableName" value="my_table" oninput="generateSQL()" placeholder="请输入表名">
+                    </div>
+
+                    <div class="fields-section" id="fieldsContainer">
+                    </div>
+
+                    <button class="add-field-btn" onclick="addField()">
+                        <span>+</span>
+                        <span>添加字段</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧：SQL输出 -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>SQL 生成结果</h2>
+                </div>
+                <div class="card-body">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="switchTab(0)">MySQL</button>
+                        <button class="tab-btn" onclick="switchTab(1)">Oracle</button>
+                        <button class="tab-btn" onclick="switchTab(2)">PostgreSQL</button>
+                    </div>
+
+                    <div id="tab-mysql" class="tab-content active">
+                        <div class="sql-output" id="mysql-output"></div>
+                        <div class="action-buttons">
+                            <button class="action-btn" onclick="copySQL('mysql', this)">
+                                <span>📋</span>
+                                <span>复制 MySQL</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="tab-oracle" class="tab-content">
+                        <div class="sql-output" id="oracle-output"></div>
+                        <div class="action-buttons">
+                            <button class="action-btn" onclick="copySQL('oracle', this)">
+                                <span>📋</span>
+                                <span>复制 Oracle</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="tab-postgresql" class="tab-content">
+                        <div class="sql-output" id="postgresql-output"></div>
+                        <div class="action-buttons">
+                            <button class="action-btn" onclick="copySQL('postgresql', this)">
+                                <span>📋</span>
+                                <span>复制 PostgreSQL</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let fieldCounter = 0;
+        let currentTab = 0;
+
+        function init() {
+            addField();
+            addField();
+            generateSQL();
+        }
+
+        function toggleTheme() {
+            const body = document.body;
+            const themeIcon = document.getElementById('theme-icon');
+            const themeText = document.getElementById('theme-text');
+            
+            if (body.getAttribute('data-theme') === 'light') {
+                body.setAttribute('data-theme', 'dark');
+                themeIcon.textContent = '☀️';
+                themeText.textContent = '浅色模式';
+            } else {
+                body.setAttribute('data-theme', 'light');
+                themeIcon.textContent = '🌙';
+                themeText.textContent = '深色模式';
+            }
+        }
+
+        function switchTab(index) {
+            currentTab = index;
+            const tabs = document.querySelectorAll('.tab-btn');
+            const contents = document.querySelectorAll('.tab-content');
+            
+            tabs.forEach((tab, i) => {
+                tab.classList.toggle('active', i === index);
+            });
+            
+            contents.forEach((content, i) => {
+                content.classList.toggle('active', i === index);
+            });
+        }
+
+        function addField() {
+            const container = document.getElementById('fieldsContainer');
+            const fieldRow = document.createElement('div');
+            fieldRow.className = 'field-row';
+            fieldRow.id = `field-${fieldCounter}`;
+            
+            fieldRow.innerHTML = `
+                <input type="text" placeholder="字段名" oninput="generateSQL()">
+                <select oninput="onTypeChange(this); generateSQL();">
+                    <option value="INT">INT</option>
+                    <option value="VARCHAR">VARCHAR</option>
+                    <option value="DATE">DATE</option>
+                </select>
+                <input type="number" placeholder="长度" min="1" value="255" disabled oninput="generateSQL()">
+                <input type="text" placeholder="备注" oninput="generateSQL()">
+                <button class="delete-btn" onclick="deleteField(${fieldCounter})" title="删除">×</button>
+            `;
+            
+            container.appendChild(fieldRow);
+            fieldCounter++;
+            generateSQL();
+        }
+
+        function onTypeChange(select) {
+            const row = select.closest('.field-row');
+            const lengthInput = row.querySelector('input[type="number"]');
+            
+            if (select.value === 'VARCHAR') {
+                lengthInput.disabled = false;
+            } else {
+                lengthInput.disabled = true;
+            }
+        }
+
+        function deleteField(id) {
+            const field = document.getElementById(`field-${id}`);
+            if (field) {
+                field.remove();
+                generateSQL();
+            }
+        }
+
+        function getFields() {
+            const fields = [];
+            const fieldRows = document.querySelectorAll('.field-row');
+            
+            fieldRows.forEach(row => {
+                const inputs = row.querySelectorAll('input');
+                const selects = row.querySelectorAll('select');
+                
+                const fieldName = inputs[0].value.trim();
+                const fieldType = selects[0].value;
+                const fieldLength = !inputs[1].disabled ? parseInt(inputs[1].value) || 255 : null;
+                const fieldComment = inputs[2].value.trim();
+                
+                if (fieldName) {
+                    fields.push({
+                        name: fieldName,
+                        type: fieldType,
+                        length: fieldLength,
+                        comment: fieldComment
+                    });
+                }
+            });
+            
+            return fields;
+        }
+
+        function generateMySQL(tableName, fields) {
+            if (fields.length === 0) {
+                return '-- 请添加至少一个字段';
+            }
+            
+            let sql = `CREATE TABLE \`${tableName}\` (\n`;
+            
+            fields.forEach((field, index) => {
+                const name = `\`${field.name}\``;
+                let type;
+                
+                switch (field.type) {
+                    case 'VARCHAR':
+                        type = `VARCHAR(${field.length || 255})`;
+                        break;
+                    case 'DATE':
+                        type = 'DATE';
+                        break;
+                    case 'INT':
+                    default:
+                        type = 'INT';
+                        break;
+                }
+                
+                sql += `    ${name} ${type}`;
+                if (index < fields.length - 1) {
+                    sql += ',';
+                }
+                sql += '\n';
+            });
+            
+            sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
+            
+            fields.forEach(field => {
+                if (field.comment) {
+                    sql += `ALTER TABLE \`${tableName}\` MODIFY COLUMN \`${field.name}\` COMMENT '${escapeComment(field.comment)}';\n`;
+                }
+            });
+            
+            return sql;
+        }
+
+        function generateOracle(tableName, fields) {
+            if (fields.length === 0) {
+                return '-- 请添加至少一个字段';
+            }
+            
+            let sql = `CREATE TABLE ${tableName.toUpperCase()} (\n`;
+            
+            fields.forEach((field, index) => {
+                const name = field.name.toUpperCase();
+                let type;
+                
+                switch (field.type) {
+                    case 'VARCHAR':
+                        type = `VARCHAR2(${field.length || 255})`;
+                        break;
+                    case 'DATE':
+                        type = 'DATE';
+                        break;
+                    case 'INT':
+                    default:
+                        type = 'NUMBER(10)';
+                        break;
+                }
+                
+                sql += `    ${name} ${type}`;
+                if (index < fields.length - 1) {
+                    sql += ',';
+                }
+                sql += '\n';
+            });
+            
+            sql += `);\n\n`;
+            
+            fields.forEach(field => {
+                if (field.comment) {
+                    sql += `COMMENT ON COLUMN ${tableName.toUpperCase()}.${field.name.toUpperCase()} IS '${escapeComment(field.comment)}';\n`;
+                }
+            });
+            
+            return sql;
+        }
+
+        function generatePostgreSQL(tableName, fields) {
+            if (fields.length === 0) {
+                return '-- 请添加至少一个字段';
+            }
+            
+            let sql = `CREATE TABLE "${tableName}" (\n`;
+            
+            fields.forEach((field, index) => {
+                const name = `"${field.name}"`;
+                let type;
+                
+                switch (field.type) {
+                    case 'VARCHAR':
+                        type = 'TEXT';
+                        break;
+                    case 'DATE':
+                        type = 'DATE';
+                        break;
+                    case 'INT':
+                    default:
+                        type = 'INTEGER';
+                        break;
+                }
+                
+                sql += `    ${name} ${type}`;
+                if (index < fields.length - 1) {
+                    sql += ',';
+                }
+                sql += '\n';
+            });
+            
+            sql += `);\n\n`;
+            
+            fields.forEach(field => {
+                if (field.comment) {
+                    sql += `COMMENT ON COLUMN "${tableName}"."${field.name}" IS '${escapeComment(field.comment)}';\n`;
+                }
+            });
+            
+            return sql;
+        }
+
+        function escapeComment(comment) {
+            return comment.replace(/'/g, "''");
+        }
+
+        function generateSQL() {
+            const tableName = document.getElementById('tableName').value.trim() || 'my_table';
+            const fields = getFields();
+            
+            const mysqlOutput = document.getElementById('mysql-output');
+            const oracleOutput = document.getElementById('oracle-output');
+            const postgresqlOutput = document.getElementById('postgresql-output');
+            
+            mysqlOutput.textContent = generateMySQL(tableName, fields);
+            oracleOutput.textContent = generateOracle(tableName, fields);
+            postgresqlOutput.textContent = generatePostgreSQL(tableName, fields);
+        }
+
+        function copySQL(dbType, button) {
+            const outputId = `${dbType}-output`;
+            const output = document.getElementById(outputId);
+            const text = output.textContent;
+            
+            navigator.clipboard.writeText(text).then(() => {
+                const originalText = button.innerHTML;
+                button.classList.add('copy-success');
+                button.innerHTML = `<span>✓</span><span>已复制</span>`;
+                
+                setTimeout(() => {
+                    button.classList.remove('copy-success');
+                    button.innerHTML = originalText;
+                }, 2000);
+            }).catch(err => {
+                console.error('复制失败:', err);
+                alert('复制失败，请手动复制');
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
