@@ -581,19 +581,16 @@
                 }
                 
                 sql += `    ${name} ${type}`;
+                if (field.comment) {
+                    sql += ` COMMENT '${escapeComment(field.comment)}'`;
+                }
                 if (index < fields.length - 1) {
                     sql += ',';
                 }
                 sql += '\n';
             });
             
-            sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;\n\n`;
-            
-            fields.forEach(field => {
-                if (field.comment) {
-                    sql += `ALTER TABLE \`${tableName}\` MODIFY COLUMN \`${field.name}\` COMMENT '${escapeComment(field.comment)}';\n`;
-                }
-            });
+            sql += `) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;`;
             
             return sql;
         }
